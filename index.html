@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Estratégico: Sentinela Estoica (Cortes)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        stoic: {
+                            bg: '#F5F5F0', // Bone white
+                            dark: '#0F0F0F', // Deep Black
+                            slate: '#4A5568', // Slate
+                            gold: '#C5A059', // Muted Gold
+                            accent: '#8B4513', // Leather Brown
+                            light: '#FFFFFF'
+                        }
+                    },
+                    fontFamily: {
+                        serif: ['Cinzel', 'serif'],
+                        sans: ['Montserrat', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F5F5F0;
+            color: #1C1C1C;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px; 
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .nav-item.active {
+            border-bottom: 2px solid #C5A059;
+            color: #0F0F0F;
+            font-weight: 700;
+        }
+        .flow-node {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .flow-node:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .flow-node.active {
+            border-color: #C5A059;
+            background-color: #FAFAFA;
+        }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #C5A059; border-radius: 3px; }
+        
+        /* Styles for the Visual Map */
+        .pipeline-arrow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #C5A059;
+            font-size: 1.5rem;
+            padding: 1rem;
+        }
+        .pipeline-card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            position: relative;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s;
+        }
+        .pipeline-card:hover {
+            transform: scale(1.02);
+            border-color: #C5A059;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased flex flex-col min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <span class="text-2xl font-serif font-bold text-stoic-dark tracking-wider">
+                        <i class="fas fa-video text-stoic-gold mr-2"></i>SENTINELA CLIPS
+                    </span>
+                </div>
+                <nav class="hidden md:flex space-x-6">
+                    <button onclick="navigateTo('dashboard')" id="nav-dashboard" class="nav-item active px-2 py-2 text-sm font-medium text-gray-500 hover:text-gray-900 transition">Visão Geral</button>
+                    <button onclick="navigateTo('visualmap')" id="nav-visualmap" class="nav-item px-2 py-2 text-sm font-medium text-gray-500 hover:text-gray-900 transition"><i class="fas fa-map mr-1"></i>Mapa Visual</button>
+                    <button onclick="navigateTo('workflow')" id="nav-workflow" class="nav-item px-2 py-2 text-sm font-medium text-gray-500 hover:text-gray-900 transition">Detalhes do Fluxo</button>
+                    <button onclick="navigateTo('identity')" id="nav-identity" class="nav-item px-2 py-2 text-sm font-medium text-gray-500 hover:text-gray-900 transition">Identidade</button>
+                    <button onclick="navigateTo('tools')" id="nav-tools" class="nav-item px-2 py-2 text-sm font-medium text-gray-500 hover:text-gray-900 transition">Tech Kaio</button>
+                </nav>
+                <div class="md:hidden text-gray-500"><i class="fas fa-bars text-xl"></i></div>
+            </div>
+        </div>
+        <div class="md:hidden bg-white border-t border-gray-200 flex justify-around py-2">
+             <button onclick="navigateTo('dashboard')" class="text-xs flex flex-col items-center text-stoic-dark"><i class="fas fa-home mb-1"></i>Início</button>
+             <button onclick="navigateTo('visualmap')" class="text-xs flex flex-col items-center text-gray-500"><i class="fas fa-map mb-1"></i>Mapa</button>
+             <button onclick="navigateTo('workflow')" class="text-xs flex flex-col items-center text-gray-500"><i class="fas fa-list mb-1"></i>Lista</button>
+             <button onclick="navigateTo('tools')" class="text-xs flex flex-col items-center text-gray-500"><i class="fas fa-tools mb-1"></i>Tech</button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        
+        <!-- VIEW: DASHBOARD -->
+        <div id="view-dashboard" class="space-y-8 animate-fade-in">
+            <!-- Intro Section -->
+            <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-stoic-gold">
+                <h2 class="text-2xl font-serif font-bold text-stoic-dark mb-2">Pivot Estratégico: Operação Cortes</h2>
+                <p class="text-gray-600 mb-4">
+                    Nova diretriz: Foco em curadoria e edição de conteúdo existente (Goggins, Grim Hustle, etc.). 
+                    O objetivo é otimizar o tempo de edição através de automações de download e tradução, permitindo que o Nathan foque na estética e viralização.
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+                    <div class="bg-stoic-bg p-4 rounded border border-gray-200 flex items-center">
+                        <div class="rounded-full bg-white p-3 mr-4 shadow-sm"><i class="fas fa-cut text-stoic-gold text-xl"></i></div>
+                        <div>
+                            <p class="text-xs text-gray-500 uppercase tracking-wide">Modelo</p>
+                            <p class="font-bold text-lg">Cortes Virais</p>
+                        </div>
+                    </div>
+                    <div class="bg-stoic-bg p-4 rounded border border-gray-200 flex items-center">
+                        <div class="rounded-full bg-white p-3 mr-4 shadow-sm"><i class="fas fa-robot text-stoic-slate text-xl"></i></div>
+                        <div>
+                            <p class="text-xs text-gray-500 uppercase tracking-wide">Função Kaio</p>
+                            <p class="font-bold text-lg">Gerador de SRT (Legendas)</p>
+                        </div>
+                    </div>
+                    <div class="bg-stoic-bg p-4 rounded border border-gray-200 flex items-center">
+                        <div class="rounded-full bg-white p-3 mr-4 shadow-sm"><i class="fas fa-paint-brush text-green-600 text-xl"></i></div>
+                        <div>
+                            <p class="text-xs text-gray-500 uppercase tracking-wide">Função Nathan</p>
+                            <p class="font-bold text-lg">Editor CapCut & Brand</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Roles & Responsibilities -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Nathan's Card -->
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="bg-stoic-dark p-4 flex justify-between items-center">
+                        <h3 class="text-white font-serif font-bold"><i class="fas fa-layer-group mr-2 text-stoic-gold"></i>Nathan (Operação & Arte)</h3>
+                    </div>
+                    <div class="p-6">
+                        <p class="text-sm text-gray-500 mb-4 italic">"Transformar o bruto em ouro com a nossa marca."</p>
+                        <ul class="space-y-3">
+                            <li class="flex items-start"><i class="fas fa-search text-green-500 mt-1 mr-2"></i><span><strong>Mineração:</strong> Encontrar os vídeos raízes (Grim Hustle, Goggins).</span></li>
+                            <li class="flex items-start"><i class="fas fa-cut text-green-500 mt-1 mr-2"></i><span><strong>Corte (Timestamps):</strong> Definir: "do minuto 10:00 ao 11:30".</span></li>
+                            <li class="flex items-start"><i class="fas fa-file-import text-green-500 mt-1 mr-2"></i><span><strong>Montagem:</strong> Importar Vídeo + Legenda (feita pelo Kaio) no CapCut.</span></li>
+                            <li class="flex items-start"><i class="fas fa-check-circle text-green-500 mt-1 mr-2"></i><span><strong>Branding:</strong> Aplicar filtro dark, logo e música de fundo.</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Kaio's Card -->
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="bg-stoic-slate p-4 flex justify-between items-center">
+                        <h3 class="text-white font-serif font-bold"><i class="fas fa-code mr-2 text-white"></i>Kaio (O Facilitador)</h3>
+                    </div>
+                    <div class="p-6">
+                        <p class="text-sm text-gray-500 mb-4 italic">"Eliminar o trabalho chato (digitar legendas) via código."</p>
+                        <ul class="space-y-3">
+                            <li class="flex items-start"><i class="fas fa-download text-green-500 mt-1 mr-2"></i><span><strong>Bot de Download:</strong> Script que baixa vídeo em 4K + Áudio separado.</span></li>
+                            <li class="flex items-start"><i class="fas fa-language text-green-500 mt-1 mr-2"></i><span><strong>Tradutor Automático:</strong> Audio (Inglês) -> Texto (Whisper) -> Tradução (GPT) -> Arquivo .SRT (Português).</span></li>
+                            <li class="flex items-start"><i class="fas fa-folder-open text-green-500 mt-1 mr-2"></i><span><strong>Organização:</strong> Entregar uma pasta pronta para o Nathan editar.</span></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: VISUAL MAP (NEW) -->
+        <div id="view-visualmap" class="hidden space-y-8 animate-fade-in">
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-2xl font-serif font-bold text-stoic-dark mb-2">Mapa Visual do Processo</h2>
+                <p class="text-gray-600">Visão macro de como o vídeo navega entre Nathan e Kaio.</p>
+            </div>
+
+            <!-- The Pipeline Diagram -->
+            <div class="overflow-x-auto pb-6">
+                <div class="flex flex-col md:flex-row items-stretch justify-center min-w-[800px] md:min-w-0 gap-2">
+                    
+                    <!-- Stage 1: Sources -->
+                    <div class="flex-1 flex flex-col gap-4">
+                        <div class="text-center font-bold text-gray-400 text-xs uppercase tracking-widest mb-2">1. Fontes</div>
+                        <div class="pipeline-card border-l-4 border-blue-500 h-full flex flex-col justify-center items-center bg-blue-50">
+                            <div class="flex space-x-3 mb-2 text-2xl text-blue-600">
+                                <i class="fab fa-youtube"></i>
+                                <i class="fab fa-instagram"></i>
+                                <i class="fab fa-tiktok"></i>
+                            </div>
+                            <h4 class="font-bold text-gray-800 text-center">Vídeo Original</h4>
+                            <p class="text-xs text-gray-500 text-center mt-1">David Goggins<br>Grim Hustle<br>Dewayne Noel</p>
+                        </div>
+                    </div>
+
+                    <!-- Arrow -->
+                    <div class="pipeline-arrow"><i class="fas fa-chevron-right hidden md:block"></i><i class="fas fa-chevron-down md:hidden"></i></div>
+
+                    <!-- Stage 2: Nathan's Action -->
+                    <div class="flex-1 flex flex-col gap-4">
+                        <div class="text-center font-bold text-stoic-gold text-xs uppercase tracking-widest mb-2">2. Nathan</div>
+                        <div class="pipeline-card border-l-4 border-stoic-gold h-full">
+                            <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-stoic-gold text-white px-2 py-0.5 text-[10px] rounded font-bold">HUMANO</div>
+                            <div class="text-center mb-3 text-stoic-gold text-2xl"><i class="fas fa-search"></i></div>
+                            <h4 class="font-bold text-gray-800 text-center">Curadoria</h4>
+                            <ul class="text-xs text-gray-600 mt-2 space-y-1 list-disc pl-4">
+                                <li>Assistir Conteúdo</li>
+                                <li>Escolher Trecho Viral</li>
+                                <li>Copiar Link + Tempo</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Arrow -->
+                    <div class="pipeline-arrow"><i class="fas fa-file-export hidden md:block"></i><i class="fas fa-chevron-down md:hidden"></i></div>
+
+                    <!-- Stage 3: Kaio's Box -->
+                    <div class="flex-[1.5] flex flex-col gap-4">
+                        <div class="text-center font-bold text-stoic-slate text-xs uppercase tracking-widest mb-2">3. Kaio (Python)</div>
+                        <div class="pipeline-card border-l-4 border-stoic-slate bg-gray-900 h-full text-white relative overflow-hidden">
+                            <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-stoic-slate text-white px-2 py-0.5 text-[10px] rounded font-bold">AUTOMÁTICO</div>
+                            
+                            <!-- Inside the Black Box -->
+                            <div class="flex items-center justify-between gap-2 mt-2">
+                                <div class="text-center p-2 bg-gray-800 rounded">
+                                    <i class="fas fa-download text-blue-400 mb-1"></i>
+                                    <p class="text-[9px] uppercase">yt-dlp</p>
+                                </div>
+                                <i class="fas fa-arrow-right text-xs text-gray-600"></i>
+                                <div class="text-center p-2 bg-gray-800 rounded">
+                                    <i class="fas fa-closed-captioning text-green-400 mb-1"></i>
+                                    <p class="text-[9px] uppercase">Whisper</p>
+                                </div>
+                                <i class="fas fa-arrow-right text-xs text-gray-600"></i>
+                                <div class="text-center p-2 bg-gray-800 rounded">
+                                    <i class="fas fa-language text-purple-400 mb-1"></i>
+                                    <p class="text-[9px] uppercase">GPT-4</p>
+                                </div>
+                            </div>
+                            
+                            <h4 class="font-bold text-center mt-3 text-sm">Processamento</h4>
+                            <p class="text-[10px] text-gray-400 text-center">Download 4K -> Transcrição -> Tradução PT-BR</p>
+                        </div>
+                    </div>
+
+                    <!-- Arrow -->
+                    <div class="pipeline-arrow"><i class="fas fa-chevron-right hidden md:block"></i><i class="fas fa-chevron-down md:hidden"></i></div>
+
+                    <!-- Stage 4: Output Files -->
+                    <div class="flex-1 flex flex-col gap-4">
+                        <div class="text-center font-bold text-green-600 text-xs uppercase tracking-widest mb-2">4. Entrega</div>
+                        <div class="pipeline-card border-l-4 border-green-500 h-full flex flex-col justify-center items-center bg-green-50 border border-green-200">
+                            <div class="flex flex-col items-center space-y-2">
+                                <div class="flex items-center space-x-2 text-gray-700 bg-white px-3 py-1 rounded shadow-sm border">
+                                    <i class="fas fa-video text-blue-500"></i>
+                                    <span class="font-mono text-xs font-bold">video.mp4</span>
+                                </div>
+                                <div class="flex items-center space-x-2 text-gray-700 bg-white px-3 py-1 rounded shadow-sm border">
+                                    <i class="fas fa-file-alt text-yellow-600"></i>
+                                    <span class="font-mono text-xs font-bold">legenda.srt</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Arrow -->
+                    <div class="pipeline-arrow"><i class="fas fa-chevron-right hidden md:block"></i><i class="fas fa-chevron-down md:hidden"></i></div>
+
+                    <!-- Stage 5: Final Edit -->
+                    <div class="flex-1 flex flex-col gap-4">
+                        <div class="text-center font-bold text-stoic-gold text-xs uppercase tracking-widest mb-2">5. Nathan</div>
+                        <div class="pipeline-card border-l-4 border-stoic-gold h-full">
+                            <div class="text-center mb-3 text-stoic-gold text-2xl"><i class="fas fa-cut"></i></div>
+                            <h4 class="font-bold text-gray-800 text-center">CapCut</h4>
+                            <p class="text-xs text-gray-500 text-center mt-1">Junta MP4 + SRT<br>+ Logo<br>+ Música</p>
+                            <div class="mt-3 text-center">
+                                <span class="bg-black text-white text-[10px] px-2 py-1 rounded font-bold">POSTAR</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Legend/Instructions -->
+            <div class="bg-gray-50 p-4 rounded border border-gray-200 text-sm text-gray-600">
+                <h4 class="font-bold text-gray-800 mb-2"><i class="fas fa-info-circle mr-2"></i>Como ler este mapa:</h4>
+                <ul class="list-disc pl-5 space-y-1">
+                    <li>O processo começa na esquerda (Fontes) e termina na direita (Postagem).</li>
+                    <li><strong>Área Cinza Escura:</strong> É onde o código do Kaio roda sozinho. Você não precisa fazer nada aqui.</li>
+                    <li><strong>Áreas Claras:</strong> Onde você (Nathan) atua manualmente.</li>
+                    <li>O objetivo é que a etapa 3 (Kaio) entregue os arquivos da etapa 4 prontos para você apenas arrastar para o CapCut.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- VIEW: WORKFLOW LIST (EXISTING) -->
+        <div id="view-workflow" class="hidden space-y-6 animate-fade-in">
+            <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+                <h2 class="text-2xl font-serif font-bold text-stoic-dark mb-2">Detalhamento Técnico</h2>
+                <p class="text-gray-600">
+                    Clique nas etapas abaixo para ver as instruções passo-a-passo.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 h-full">
+                <!-- Interactive Diagram -->
+                <div class="lg:col-span-1 flex flex-col space-y-4 relative">
+                    <div class="absolute left-1/2 top-4 bottom-4 w-1 bg-gray-200 -z-10 transform -translate-x-1/2 hidden lg:block"></div>
+
+                    <div onclick="selectStep('step1')" id="step1" class="flow-node active bg-white p-4 rounded-lg shadow border-l-4 border-blue-500 relative">
+                        <div class="absolute -left-3 top-1/2 transform -translate-y-1/2 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold z-10 hidden lg:flex">1</div>
+                        <h4 class="font-bold text-gray-800">Mineração (Nathan)</h4>
+                        <p class="text-xs text-gray-500">Encontrar o ouro (Link + Timestamps)</p>
+                    </div>
+
+                    <div class="flex justify-center py-1 lg:hidden"><i class="fas fa-arrow-down text-gray-300"></i></div>
+
+                    <div onclick="selectStep('step2')" id="step2" class="flow-node bg-white p-4 rounded-lg shadow border-l-4 border-purple-500 relative">
+                        <div class="absolute -left-3 top-1/2 transform -translate-y-1/2 bg-purple-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold z-10 hidden lg:flex">2</div>
+                        <h4 class="font-bold text-gray-800">Bot do Kaio (Download)</h4>
+                        <p class="text-xs text-gray-500">Baixa Vídeo HD + Áudio Limpo</p>
+                    </div>
+
+                    <div class="flex justify-center py-1 lg:hidden"><i class="fas fa-arrow-down text-gray-300"></i></div>
+
+                    <div onclick="selectStep('step3')" id="step3" class="flow-node bg-white p-4 rounded-lg shadow border-l-4 border-yellow-500 relative">
+                        <div class="absolute -left-3 top-1/2 transform -translate-y-1/2 bg-yellow-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold z-10 hidden lg:flex">3</div>
+                        <h4 class="font-bold text-gray-800">Tradução Auto (SRT)</h4>
+                        <p class="text-xs text-gray-500">Legenda PT-BR Sincronizada</p>
+                    </div>
+
+                    <div class="flex justify-center py-1 lg:hidden"><i class="fas fa-arrow-down text-gray-300"></i></div>
+
+                    <div onclick="selectStep('step4')" id="step4" class="flow-node bg-white p-4 rounded-lg shadow border-l-4 border-red-500 relative">
+                         <div class="absolute -left-3 top-1/2 transform -translate-y-1/2 bg-red-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold z-10 hidden lg:flex">4</div>
+                        <h4 class="font-bold text-gray-800">Edição CapCut (Nathan)</h4>
+                        <p class="text-xs text-gray-500">Corte fino, Logo, Filtro Dark</p>
+                    </div>
+                    
+                    <div class="flex justify-center py-1 lg:hidden"><i class="fas fa-arrow-down text-gray-300"></i></div>
+                    
+                    <div onclick="selectStep('step5')" id="step5" class="flow-node bg-white p-4 rounded-lg shadow border-l-4 border-green-500 relative">
+                         <div class="absolute -left-3 top-1/2 transform -translate-y-1/2 bg-green-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold z-10 hidden lg:flex">5</div>
+                        <h4 class="font-bold text-gray-800">Postagem</h4>
+                        <p class="text-xs text-gray-500">Distribuição nas redes</p>
+                    </div>
+                </div>
+
+                <!-- Detail Panel -->
+                <div class="lg:col-span-2 bg-white rounded-lg shadow-md p-6 border border-gray-100 flex flex-col h-full min-h-[400px]">
+                    <div id="step-detail-header" class="flex items-center mb-4">
+                        <div id="step-icon" class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xl mr-4">
+                            <i class="fas fa-search"></i>
+                        </div>
+                        <div>
+                            <h3 id="step-title" class="text-xl font-bold text-gray-800">Mineração (Nathan)</h3>
+                            <span id="step-role" class="text-xs font-bold uppercase tracking-wide text-blue-600 bg-blue-50 px-2 py-1 rounded">Responsável: Nathan</span>
+                        </div>
+                    </div>
+                    
+                    <div class="border-t border-gray-100 my-4"></div>
+                    
+                    <div id="step-content" class="text-gray-600 space-y-4 flex-grow custom-scroll overflow-y-auto pr-2">
+                        <!-- Content injected via JS -->
+                    </div>
+
+                    <div class="mt-6 pt-4 border-t border-gray-100">
+                        <h5 class="text-xs font-bold text-gray-400 uppercase mb-2">Ferramentas da Etapa</h5>
+                        <div id="step-tools" class="flex space-x-2">
+                            <!-- Tools injected via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: IDENTITY -->
+        <div id="view-identity" class="hidden space-y-8 animate-fade-in">
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-2xl font-serif font-bold text-stoic-dark mb-2">Identidade Visual Dark</h2>
+                <p class="text-gray-600">Como diferenciar um corte comum de um corte "Sentinela"?</p>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Branding Guidelines -->
+                 <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="font-serif font-bold text-lg mb-4 text-center">Elementos Obrigatórios</h3>
+                    <ul class="space-y-4">
+                        <li class="flex items-center p-3 bg-gray-50 rounded">
+                            <i class="fas fa-layer-group text-stoic-gold text-2xl mr-4"></i>
+                            <div>
+                                <p class="font-bold text-gray-800">Filtro de Cor (Color Grading)</p>
+                                <p class="text-xs text-gray-500">Baixar saturação (-20), aumentar contraste (+15), leve tom esverdeado/cinza nas sombras.</p>
+                            </div>
+                        </li>
+                        <li class="flex items-center p-3 bg-gray-50 rounded">
+                            <i class="fas fa-closed-captioning text-yellow-500 text-2xl mr-4"></i>
+                            <div>
+                                <p class="font-bold text-gray-800">Legenda Highlight</p>
+                                <p class="text-xs text-gray-500">Fonte MONTSERRAT BOLD. Cor Branca. Palavras chaves em AMARELO (Ouro).</p>
+                            </div>
+                        </li>
+                         <li class="flex items-center p-3 bg-gray-50 rounded">
+                            <i class="fas fa-water text-blue-400 text-2xl mr-4"></i>
+                            <div>
+                                <p class="font-bold text-gray-800">B-Roll (Imagens de Fundo)</p>
+                                <p class="text-xs text-gray-500">Se o vídeo original for ruim, cobrir com imagens de estátuas, academias dark, ou natureza em slow motion.</p>
+                            </div>
+                        </li>
+                    </ul>
+                 </div>
+
+                 <!-- Mockup Preview -->
+                 <div class="bg-gray-100 rounded-lg shadow-md p-6 flex justify-center">
+                    <div class="w-64 h-[450px] bg-black rounded-[2rem] border-8 border-gray-800 shadow-2xl relative overflow-hidden flex flex-col">
+                        <!-- Video Background -->
+                        <div class="flex-grow bg-cover bg-center relative" style="background-image: url('https://images.unsplash.com/photo-1599058945522-28d584b6f0ff?q=80&w=1000&auto=format&fit=crop');">
+                             <div class="absolute inset-0 bg-black opacity-30"></div>
+                             <!-- Subtitles -->
+                             <div class="absolute bottom-32 left-0 right-0 text-center px-4">
+                                <p class="text-white font-sans font-bold text-xl uppercase drop-shadow-md">Eles não conhecem-</p>
+                                <p class="text-yellow-400 font-sans font-extrabold text-2xl uppercase drop-shadow-lg">A SUA DOR!</p>
+                             </div>
+                             <!-- Logo Watermark -->
+                             <div class="absolute top-1/2 left-0 right-0 text-center opacity-10 pointer-events-none">
+                                <i class="fas fa-shield-alt text-6xl text-white"></i>
+                             </div>
+                             <!-- UI Overlay -->
+                             <div class="absolute right-2 bottom-16 flex flex-col space-y-4 items-center text-white">
+                                <i class="fas fa-heart text-2xl"></i>
+                                <i class="fas fa-comment text-2xl"></i>
+                                <i class="fas fa-share text-2xl"></i>
+                             </div>
+                        </div>
+                    </div>
+                 </div>
+            </div>
+        </div>
+
+        <!-- VIEW: TOOLS -->
+        <div id="view-tools" class="hidden space-y-8 animate-fade-in">
+             <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-2xl font-serif font-bold text-stoic-dark mb-2">Stack do Kaio (Automação de Cortes)</h2>
+                <p class="text-gray-600">
+                    Ferramentas para baixar, transcrever e traduzir. Custo próximo de zero.
+                </p>
+            </div>
+
+            <!-- Workflow Tools Table -->
+            <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                    <h3 class="font-bold text-gray-700">Pipeline de Processamento de Vídeo</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm text-left text-gray-500">
+                        <thead class="text-xs text-gray-700 uppercase bg-gray-100">
+                            <tr>
+                                <th class="px-6 py-3">Etapa</th>
+                                <th class="px-6 py-3">Ferramenta (Python)</th>
+                                <th class="px-6 py-3">O que ela faz?</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="bg-white border-b">
+                                <td class="px-6 py-4 font-bold">1. Download</td>
+                                <td class="px-6 py-4 font-mono text-blue-600">yt-dlp</td>
+                                <td class="px-6 py-4">Baixa vídeos do YouTube/Insta/TikTok na qualidade máxima sem marca d'água.</td>
+                            </tr>
+                            <tr class="bg-white border-b">
+                                <td class="px-6 py-4 font-bold">2. Transcrição</td>
+                                <td class="px-6 py-4 font-mono text-blue-600">OpenAI Whisper</td>
+                                <td class="px-6 py-4">Ouve o áudio em inglês e gera texto com timestamp preciso.</td>
+                            </tr>
+                            <tr class="bg-white border-b">
+                                <td class="px-6 py-4 font-bold">3. Tradução</td>
+                                <td class="px-6 py-4 font-mono text-blue-600">GPT-4o / DeepL API</td>
+                                <td class="px-6 py-4">Traduz o arquivo de legenda mantendo o tempo, para você não ter que digitar.</td>
+                            </tr>
+                             <tr class="bg-white border-b">
+                                <td class="px-6 py-4 font-bold">4. Conversão</td>
+                                <td class="px-6 py-4 font-mono text-blue-600">Python (.srt Generator)</td>
+                                <td class="px-6 py-4">Cria o arquivo <code>.srt</code> final que o CapCut aceita.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- DATA & STATE ---
+        const appState = {
+            currentView: 'dashboard',
+            selectedWorkflowStep: 'step1'
+        };
+
+        const workflowData = {
+            step1: {
+                title: "Mineração (Nathan)",
+                role: "Nathan",
+                colorClass: "bg-blue-100 text-blue-600",
+                icon: "fa-search",
+                content: `
+                    <p>O sucesso do corte depende da escolha do trecho. Não adianta editar bem um conteúdo chato.</p>
+                    <h5 class="font-bold text-gray-800 mt-4">Tarefas:</h5>
+                    <ul class="list-disc pl-5 space-y-2 mt-2 text-sm">
+                        <li>Identificar vídeos virais de Dewayne Noel, Goggins, etc.</li>
+                        <li>Assistir e anotar os Timestamps (Ex: Começa em 02:14, termina em 03:00).</li>
+                        <li>Enviar Link + Tempo para o Kaio (ou colocar na planilha).</li>
+                    </ul>
+                `,
+                tools: ["YouTube", "Notion/Planilha"]
+            },
+            step2: {
+                title: "Bot de Download (Kaio)",
+                role: "Automação",
+                colorClass: "bg-purple-100 text-purple-600",
+                icon: "fa-download",
+                content: `
+                    <p>Kaio cria um script simples onde você cola o link e ele baixa o vídeo.</p>
+                    <h5 class="font-bold text-gray-800 mt-4">Tecnologia:</h5>
+                    <ul class="list-disc pl-5 space-y-2 mt-2 text-sm">
+                        <li><strong>yt-dlp:</strong> Biblioteca poderosa para baixar vídeos na melhor qualidade possível.</li>
+                        <li><strong>Separação:</strong> O script deve salvar o vídeo e extrair o áudio MP3 para processar na próxima etapa.</li>
+                    </ul>
+                `,
+                tools: ["Python", "yt-dlp", "FFmpeg"]
+            },
+            step3: {
+                title: "Tradução Automática (SRT)",
+                role: "Automação",
+                colorClass: "bg-yellow-100 text-yellow-600",
+                icon: "fa-language",
+                content: `
+                    <p><strong>A Mágica acontece aqui.</strong> Em vez de digitar legenda por legenda, o computador faz isso.</p>
+                    <h5 class="font-bold text-gray-800 mt-4">Processo:</h5>
+                    <ul class="list-disc pl-5 space-y-2 mt-2 text-sm">
+                        <li>O áudio em inglês entra no <strong>Whisper</strong> -> Sai texto em inglês com tempo.</li>
+                        <li>O texto entra no <strong>GPT</strong> -> Sai texto traduzido para PT-BR (gírias adaptadas).</li>
+                        <li>O output é um arquivo <code>.SRT</code> que você importa direto no editor.</li>
+                    </ul>
+                `,
+                tools: ["OpenAI Whisper", "GPT-4o API"]
+            },
+            step4: {
+                title: "Edição CapCut (Nathan)",
+                role: "Nathan",
+                colorClass: "bg-red-100 text-red-600",
+                icon: "fa-cut",
+                content: `
+                    <p>Você recebe o vídeo e o arquivo de legenda prontos. Seu trabalho é estético.</p>
+                    <h5 class="font-bold text-gray-800 mt-4">Passo a Passo:</h5>
+                    <ul class="list-disc pl-5 space-y-2 mt-2 text-sm">
+                        <li>Arrastar Vídeo e Arquivo .SRT para o CapCut.</li>
+                        <li>Aplicar o estilo de fonte (Montserrat, Amarelo/Branco).</li>
+                        <li>Adicionar B-Rolls se o vídeo original for estático demais.</li>
+                        <li>Colocar a Logomarca e Música de fundo.</li>
+                    </ul>
+                `,
+                tools: ["CapCut PC", "Adobe Premiere"]
+            },
+            step5: {
+                title: "Distribuição",
+                role: "Nathan",
+                colorClass: "bg-green-100 text-green-600",
+                icon: "fa-share-alt",
+                content: `
+                    <p>Publicar o vídeo nas redes.</p>
+                    <h5 class="font-bold text-gray-800 mt-4">Dicas:</h5>
+                    <ul class="list-disc pl-5 space-y-2 mt-2 text-sm">
+                        <li>Capa (Thumbnail) chamativa no Reels/TikTok.</li>
+                        <li>Hashtags: #estoicismo #disciplina #goggins.</li>
+                        <li>Interagir nos comentários nos primeiros 30 min.</li>
+                    </ul>
+                `,
+                tools: ["Instagram", "TikTok", "YouTube Shorts"]
+            }
+        };
+
+        // --- NAVIGATION LOGIC ---
+        function navigateTo(viewId) {
+            appState.currentView = viewId;
+            document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+            const selectedView = document.getElementById(`view-${viewId}`);
+            selectedView.classList.remove('hidden');
+            selectedView.classList.remove('animate-fade-in');
+            void selectedView.offsetWidth; 
+            selectedView.classList.add('animate-fade-in');
+
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('active', 'text-gray-900');
+                el.classList.add('text-gray-500');
+            });
+            const activeNav = document.getElementById(`nav-${viewId}`);
+            if(activeNav) {
+                activeNav.classList.add('active', 'text-gray-900');
+                activeNav.classList.remove('text-gray-500');
+            }
+        }
+
+        // --- WORKFLOW INTERACTION ---
+        function selectStep(stepId) {
+            appState.selectedWorkflowStep = stepId;
+            
+            document.querySelectorAll('.flow-node').forEach(el => {
+                el.classList.remove('active', 'bg-gray-50');
+                el.classList.add('bg-white');
+            });
+            const activeNode = document.getElementById(stepId);
+            activeNode.classList.add('active');
+            activeNode.classList.remove('bg-white');
+
+            const data = workflowData[stepId];
+            
+            const iconContainer = document.getElementById('step-icon');
+            iconContainer.className = `w-12 h-12 rounded-full flex items-center justify-center text-xl mr-4 ${data.colorClass}`;
+            iconContainer.innerHTML = `<i class="fas ${data.icon}"></i>`;
+
+            document.getElementById('step-title').innerText = data.title;
+            document.getElementById('step-role').innerText = `Responsável: ${data.role}`;
+            document.getElementById('step-content').innerHTML = data.content;
+
+            const toolsContainer = document.getElementById('step-tools');
+            toolsContainer.innerHTML = '';
+            data.tools.forEach(tool => {
+                const span = document.createElement('span');
+                span.className = "px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded border";
+                span.innerText = tool;
+                toolsContainer.appendChild(span);
+            });
+        }
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Default to Visual Map so the user sees it immediately
+            navigateTo('visualmap');
+            selectStep('step1'); // Initialize details panel
+            
+            const style = document.createElement('style');
+            style.innerHTML = `
+                @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+                .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+            `;
+            document.head.appendChild(style);
+        });
+    </script>
+</body>
+</html>
